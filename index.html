@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitX - Realtime Space Tracker</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #020604;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 24px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #00ff66;
+            text-shadow: 0 0 10px rgba(0, 255, 102, 0.5);
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: #6f9478;
+            margin-bottom: 20px;
+        }
+
+        .telemetry-card {
+            background: rgba(4, 16, 8, 0.85);
+            border-left: 3px solid #00ff66;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            pointer-events: auto;
+            min-width: 250px;
+        }
+
+        .control-card {
+            background: rgba(4, 16, 8, 0.85);
+            border-left: 3px solid #00ff66;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            pointer-events: auto;
+            min-width: 250px;
+            margin-top: 15px;
+        }
+
+        .sat-name {
+            font-weight: bold;
+            font-size: 16px;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .data-line {
+            font-size: 13px;
+            margin: 4px 0;
+            font-family: monospace;
+            color: #8fa895;
+        }
+
+        .data-val {
+            color: #00ff66;
+        }
+
+        /* Cyberpunk Custom Checkboxes */
+        .toggle-row {
+            margin: 10px 0;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            font-size: 12px;
+            font-family: monospace;
+            color: #8fa895;
+        }
+
+        .toggle-container input {
+            display: none;
+        }
+
+        .custom-checkbox {
+            width: 14px;
+            height: 14px;
+            border: 1px solid #00ff66;
+            margin-right: 10px;
+            position: relative;
+            background: rgba(0, 20, 5, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        .toggle-container input:checked + .custom-checkbox {
+            background: #00ff66;
+            box-shadow: 0 0 8px rgba(0, 255, 102, 0.8);
+        }
+
+        .toggle-container input:checked + .custom-checkbox::after {
+            content: '';
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #020604;
+            left: 4px;
+            top: 4px;
+        }
+
+        /* Specific checkbox colors for categories */
+        #toggle-satellites + .custom-checkbox {
+            border-color: #00ffcc;
+        }
+        #toggle-satellites:checked + .custom-checkbox {
+            background: #00ffcc;
+            box-shadow: 0 0 8px rgba(0, 255, 204, 0.8);
+        }
+
+        #toggle-debris + .custom-checkbox {
+            border-color: #ffaa00;
+        }
+        #toggle-debris:checked + .custom-checkbox {
+            background: #ffaa00;
+            box-shadow: 0 0 8px rgba(255, 170, 0, 0.8);
+        }
+        
+        .label-text {
+            transition: color 0.2s ease;
+        }
+        .toggle-container:hover .label-text {
+            color: #fff;
+        }
+
+        /* Selection Details Card (Yellow Color Theme) */
+        .details-card {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(4, 16, 8, 0.85);
+            border-left: 3px solid #ffff00;
+            border-right: 1px solid rgba(255, 255, 0, 0.3);
+            border-top: 1px solid rgba(255, 255, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 0, 0.3);
+            padding: 15px;
+            border-radius: 4px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            pointer-events: auto;
+            min-width: 250px;
+            z-index: 10;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 5px;
+            right: 8px;
+            background: none;
+            border: none;
+            color: #ffff00;
+            font-size: 18px;
+            cursor: pointer;
+            font-weight: bold;
+            line-height: 1;
+        }
+
+        .close-btn:hover {
+            color: #fff;
+            text-shadow: 0 0 5px #ffff00;
+        }
+        
+        .card-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #ffff00;
+            margin-bottom: 6px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+    </style>
+    <!-- Import Map for ES Modules -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/",
+                "satellite.js": "https://esm.sh/satellite.js@4.0.0"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="canvas-container"></div>
+    <div id="sat-label" style="position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; color: #00ff66; font-family: monospace; font-size: 11px; font-weight: bold; text-shadow: 0 0 5px rgba(0, 255, 102, 0.8); background: rgba(2, 10, 5, 0.85); padding: 2px 6px; border: 1px solid #00ff66; border-radius: 4px; display: none;">ISS</div>
+
+    <!-- Selected Object Details Card -->
+    <div id="details-card" class="details-card" style="display: none;">
+        <button class="close-btn" id="details-close">×</button>
+        <div class="card-title">Selected Object</div>
+        <div class="sat-name" id="details-name">-</div>
+        <div class="data-line">Catalog ID: <span id="details-id" class="data-val" style="color: #ffff00;">-</span></div>
+        <div class="data-line">Category: <span id="details-cat" class="data-val" style="color: #ffff00;">-</span></div>
+        <div class="data-line">Latitude: <span id="details-lat" class="data-val" style="color: #ffff00;">-</span></div>
+        <div class="data-line">Longitude: <span id="details-lon" class="data-val" style="color: #ffff00;">-</span></div>
+        <div class="data-line">Altitude: <span id="details-alt" class="data-val" style="color: #ffff00;">-</span></div>
+        <div class="data-line">Velocity: <span id="details-vel" class="data-val" style="color: #ffff00;">-</span></div>
+    </div>
+
+    <div id="ui-layer">
+        <h1>OrbitX // Space Telemetry</h1>
+        <div class="subtitle">SGP4 Orbital Propagation Engine Active</div>
+
+        <div class="telemetry-card">
+            <div class="sat-name" id="sat-title">International Space Station (ISS)</div>
+            <div class="data-line">Latitude: <span id="sat-lat" class="data-val">0.0000°</span></div>
+            <div class="data-line">Longitude: <span id="sat-lon" class="data-val">0.0000°</span></div>
+            <div class="data-line">Altitude: <span id="sat-alt" class="data-val">0.00 km</span></div>
+            <div class="data-line">Velocity: <span id="sat-vel" class="data-val">0.00 km/s</span></div>
+        </div>
+
+        <!-- Tracking Filters Control Card -->
+        <div class="control-card">
+            <div class="sat-name">Tracking Filters</div>
+            <div class="toggle-row">
+                <label class="toggle-container">
+                    <input type="checkbox" id="toggle-iss" checked>
+                    <span class="custom-checkbox"></span>
+                    <span class="label-text">ISS Tracker (Green)</span>
+                </label>
+            </div>
+            <div class="toggle-row">
+                <label class="toggle-container">
+                    <input type="checkbox" id="toggle-satellites" checked>
+                    <span class="custom-checkbox"></span>
+                    <span class="label-text">Active Satellites (Cyan)</span>
+                </label>
+            </div>
+            <div class="toggle-row">
+                <label class="toggle-container">
+                    <input type="checkbox" id="toggle-debris" checked>
+                    <span class="custom-checkbox"></span>
+                    <span class="label-text">Space Debris (Amber)</span>
+                </label>
+            </div>
+            <!-- Dynamic Telemetry Status Info -->
+            <div style="border-top: 1px solid rgba(0, 255, 102, 0.2); margin-top: 12px; padding-top: 10px; font-size: 11px; font-family: monospace; color: #6f9478;">
+                <div class="data-line">Clock Sync: <span id="status-clock" class="data-val">Syncing...</span></div>
+                <div class="data-line">Sats TLE: <span id="status-sats" class="data-val">Loading...</span></div>
+                <div class="data-line">Debris TLE: <span id="status-debris" class="data-val">Loading...</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+
+</html>
